@@ -1,4 +1,25 @@
 const API = {
+  _infoCache: new Map(),
+  _listCache: new Map(),
+  _MAX_INFO_CACHE: 64,
+  _MAX_LIST_CACHE: 32,
+
+  _lruGet(cache, key) {
+    if (!cache.has(key)) return undefined;
+    const value = cache.get(key);
+    cache.delete(key);
+    cache.set(key, value);
+    return value;
+  },
+
+  _lruSet(cache, key, value, maxSize) {
+    if (cache.has(key)) cache.delete(key);
+    cache.set(key, value);
+    if (cache.size > maxSize) {
+      cache.delete(cache.keys().next().value);
+    }
+  },
+
   checkAuth(response) {
     if (response.status === 401) {
       if (window.location.pathname === '/') {
@@ -19,20 +40,31 @@ const API = {
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   },
 
-  async listMemes({ search = '', page = 1, pageSize = 24, signal } = {}) {
+  async listMemes({ search = '', kind = '', page = 1, pageSize = 24, signal } = {}) {
     const params = new URLSearchParams();
     if (search) params.set('search', search);
+    if (kind) params.set('kind', kind);
     params.set('page', page);
     params.set('page_size', pageSize);
-    const resp = this.checkAuth(await fetch(`/memes/list?${params}`, { signal }));
+    const cacheKey = params.toString();
+    const cached = this._lruGet(this._listCache, cacheKey);
+    if (cached) return cached;
+
+    const resp = this.checkAuth(await fetch(`/memes/list?${cacheKey}`, { signal }));
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    return resp.json();
+    const data = await resp.json();
+    this._lruSet(this._listCache, cacheKey, data, this._MAX_LIST_CACHE);
+    return data;
   },
 
   async getMemeInfo(key, signal) {
+    const cached = this._lruGet(this._infoCache, key);
+    if (cached) return cached;
     const resp = this.checkAuth(await fetch(`/memes/${encodeURIComponent(key)}/info`, { signal }));
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    return resp.json();
+    const data = await resp.json();
+    this._lruSet(this._infoCache, key, data, this._MAX_INFO_CACHE);
+    return data;
   },
 
   getPreviewUrl(key) {

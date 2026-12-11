@@ -33,7 +33,10 @@ COPY server.py .
 RUN chmod +x /app/docker/start.sh
 
 ENV LANG=en_US.UTF-8 \
-    MALLOC_ARENA_MAX=2
+    MALLOC_ARENA_MAX=2 \
+    MALLOC_TRIM_THRESHOLD_=131072 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
 EXPOSE 2233
 
 CMD ["/app/docker/start.sh"]

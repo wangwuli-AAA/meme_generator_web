@@ -60,7 +60,7 @@ body {
 .search-bar input {
   flex: 1;
   min-width: 0;
-  padding: 6px 12px;
+  padding: 6px 34px 6px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font-size: 14px;
@@ -148,6 +148,36 @@ body {
   align-items: start;
 }
 
+/* Filter Bar */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.filter-chip {
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: var(--text-light);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+}
+
+.filter-chip:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.filter-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
 /* Meme Grid */
 .meme-grid {
   display: grid;
@@ -162,6 +192,8 @@ body {
   cursor: pointer;
   box-shadow: var(--shadow);
   transition: transform 0.15s, box-shadow 0.15s;
+  content-visibility: auto;
+  contain-intrinsic-size: 160px 210px;
 }
 
 .meme-card:hover {
@@ -173,12 +205,40 @@ body {
   outline: 2px solid var(--primary);
 }
 
-.meme-card-preview {
+.meme-card-preview-wrap {
+  position: relative;
   width: 100%;
   aspect-ratio: 1;
-  object-fit: cover;
   background: var(--bg);
+  overflow: hidden;
+}
+
+.meme-card-preview-wrap.is-broken {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-light);
+  font-size: 12px;
+}
+
+.meme-card-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
+}
+
+.meme-card-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.58);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.3;
+  pointer-events: none;
 }
 
 .meme-card-info {
@@ -261,6 +321,8 @@ body {
 .page-btn:hover { border-color: var(--primary); color: var(--primary); }
 .page-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
 .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.page-dots { border: none; background: transparent; cursor: default; }
+.page-dots:hover { color: inherit; }
 
 /* Loading */
 .loading {
@@ -375,6 +437,37 @@ body {
   color: var(--text-light);
 }
 
+.form-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.form-group-header label {
+  margin-bottom: 0;
+}
+
+.btn-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.btn-link:hover {
+  text-decoration: underline;
+}
+
+.form-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text-light);
+}
+
 /* Image Upload */
 .image-upload-area {
   display: flex;
@@ -397,7 +490,11 @@ body {
   overflow: hidden;
 }
 
-.image-slot:hover { border-color: var(--primary); }
+.image-slot:hover,
+.image-slot.is-dragover {
+  border-color: var(--primary);
+  background: rgba(74, 144, 217, 0.06);
+}
 .image-slot.has-image { border-style: solid; }
 
 .image-slot img {
@@ -539,6 +636,14 @@ body {
 }
 
 .btn-generate:hover:not(:disabled) { background: var(--primary-hover); }
+
+.btn-copy {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-copy:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
 
 .btn-download {
   background: #5cb85c;

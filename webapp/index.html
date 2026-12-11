@@ -11,7 +11,7 @@
   <div class="header-inner">
     <h1 class="logo">Meme Generator</h1>
     <div class="search-bar">
-      <input type="text" id="search-input" placeholder="搜索表情包..." autocomplete="off">
+      <input type="text" id="search-input" placeholder="搜索表情包... (按 / 聚焦)" autocomplete="off">
       <button class="clear-search" id="clear-search" type="button" aria-label="清除搜索" hidden>&times;</button>
     </div>
     <div class="header-stats">
@@ -26,6 +26,12 @@
   <main class="content">
     <div class="workspace-layout">
       <section class="meme-grid-section" aria-label="表情包列表">
+        <div class="filter-bar" id="filter-bar" role="group" aria-label="按类型筛选">
+          <button class="filter-chip active" type="button" data-kind="" aria-pressed="true">全部</button>
+          <button class="filter-chip" type="button" data-kind="image" aria-pressed="false">仅图片</button>
+          <button class="filter-chip" type="button" data-kind="text" aria-pressed="false">纯文字</button>
+          <button class="filter-chip" type="button" data-kind="both" aria-pressed="false">图文结合</button>
+        </div>
         <div class="meme-grid" id="meme-grid"></div>
         <div class="pagination" id="pagination"></div>
         <div class="loading" id="loading" style="display:none" role="status" aria-live="polite">
@@ -46,8 +52,12 @@
       </div>
       <div class="form-body">
         <div class="form-group" id="image-group" style="display:none">
-          <label>上传图片 (<span id="image-count"></span>)</label>
+          <div class="form-group-header">
+            <label>上传图片 (<span id="image-count"></span>)</label>
+            <button class="btn-link" id="btn-reuse-images" type="button" hidden>复用上次图片</button>
+          </div>
           <div class="image-upload-area" id="image-upload-area"></div>
+          <div class="form-hint">支持点击选择、拖拽上传或直接 Ctrl+V 粘贴图片（大图将自动压缩，动图 GIF 保持原样）</div>
         </div>
         <div class="form-group" id="text-group" style="display:none">
           <label>文字 (<span id="text-count"></span>)</label>
@@ -58,9 +68,10 @@
           <div id="args-inputs"></div>
         </div>
         <div class="form-actions">
-          <button class="btn btn-preview" id="btn-preview">预览</button>
-          <button class="btn btn-generate" id="btn-generate">生成</button>
-          <button class="btn btn-download" id="btn-download" disabled>下载</button>
+          <button class="btn btn-preview" id="btn-preview" type="button">预览</button>
+          <button class="btn btn-generate" id="btn-generate" type="button" title="快捷键 Ctrl+Enter">生成</button>
+          <button class="btn btn-copy" id="btn-copy" type="button" disabled>复制</button>
+          <button class="btn btn-download" id="btn-download" type="button" disabled>下载</button>
         </div>
         <div class="generation-status" id="generation-status" role="status" aria-live="polite"></div>
       </div>

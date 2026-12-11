@@ -1,6 +1,7 @@
 const Browser = {
   state: {
     search: '',
+    kind: '',
     page: 1,
     pageSize: 24,
     total: 0,
@@ -16,6 +17,7 @@ const Browser = {
     searchInput: null,
     memeCount: null,
     clearSearch: null,
+    filterBar: null,
   },
 
   init() {
@@ -24,16 +26,34 @@ const Browser = {
     this.elements.searchInput = document.getElementById('search-input');
     this.elements.memeCount = document.getElementById('meme-count');
     this.elements.clearSearch = document.getElementById('clear-search');
+    this.elements.filterBar = document.getElementById('filter-bar');
 
-    this.elements.searchInput.addEventListener(
-      'input',
-      Utils.debounce(() => this.onSearch(), 300),
-    );
+    const debouncedSearch = Utils.debounce(() => this.onSearch(), 220);
+    this.elements.searchInput.addEventListener('input', () => {
+      this.elements.clearSearch.hidden = !this.elements.searchInput.value.trim();
+      debouncedSearch();
+    });
     this.elements.clearSearch.addEventListener('click', () => {
       this.elements.searchInput.value = '';
       this.onSearch();
       this.elements.searchInput.focus();
     });
+    if (this.elements.filterBar) {
+      this.elements.filterBar.addEventListener('click', (event) => {
+        const chip = event.target.closest('.filter-chip');
+        if (!chip) return;
+        const kind = chip.dataset.kind || '';
+        if (kind === this.state.kind) return;
+        this.state.kind = kind;
+        this.state.page = 1;
+        this.elements.filterBar.querySelectorAll('.filter-chip').forEach((btn) => {
+          const active = (btn.dataset.kind || '') === kind;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', String(active));
+        });
+        this.loadMemes();
+      });
+    }
 
     this.loadMemes();
   },
@@ -56,6 +76,7 @@ const Browser = {
     try {
       const data = await API.listMemes({
         search: this.state.search,
+        kind: this.state.kind,
         page: this.state.page,
         pageSize: this.state.pageSize,
         signal: this.state.loadController.signal,
@@ -81,14 +102,15 @@ const Browser = {
   },
 
   renderSkeletons() {
-    this.elements.grid.innerHTML = '';
+    const fragment = document.createDocumentFragment();
     for (let i = 0; i < 12; i++) {
       const skeleton = document.createElement('div');
       skeleton.className = 'meme-skeleton';
       skeleton.setAttribute('aria-hidden', 'true');
       skeleton.innerHTML = '<div class="skeleton-preview"></div><div class="skeleton-line"></div><div class="skeleton-line short"></div>';
-      this.elements.grid.appendChild(skeleton);
+      fragment.appendChild(skeleton);
     }
+    this.elements.grid.replaceChildren(fragment);
   },
 
   renderMessage(title, detail, actionText, action) {
@@ -106,15 +128,54 @@ const Browser = {
     this.elements.grid.appendChild(message);
   },
 
+  formatRequirement(item) {
+    const parts = [];
+    if (item.max_images > 0) {
+      parts.push(
+        item.min_images === item.max_images
+          ? `图×${item.min_images}`
+          : `图 ${item.min_images}-${item.max_images}`,
+      );
+    }
+    if (item.max_texts > 0) {
+      parts.push(
+        item.min_texts === item.max_texts
+          ? `字×${item.min_texts}`
+          : `字 ${item.min_texts}-${item.max_texts}`,
+      );
+    }
+    return parts.join(' · ');
+  },
+
   renderGrid(items) {
     const grid = this.elements.grid;
-    grid.innerHTML = '';
     if (!items.length) {
-      this.renderMessage('没有找到表情包', '换个关键词或清除搜索条件试试。', '清除搜索', () => {
-        this.elements.clearSearch.click();
-      });
+      const hasFilters = Boolean(this.state.search || this.state.kind);
+      this.renderMessage(
+        '没有找到表情包',
+        '换个关键词或切换筛选条件试试。',
+        hasFilters ? '重置筛选' : '',
+        hasFilters
+          ? () => {
+              this.elements.searchInput.value = '';
+              this.state.search = '';
+              this.state.kind = '';
+              this.state.page = 1;
+              if (this.elements.filterBar) {
+                this.elements.filterBar.querySelectorAll('.filter-chip').forEach((btn) => {
+                  const active = (btn.dataset.kind || '') === '';
+                  btn.classList.toggle('active', active);
+                  btn.setAttribute('aria-pressed', String(active));
+                });
+              }
+              this.loadMemes();
+            }
+          : null,
+      );
       return;
     }
+
+    const fragment = document.createDocumentFragment();
     for (const item of items) {
       const card = document.createElement('div');
       card.className = 'meme-card';
@@ -124,15 +185,31 @@ const Browser = {
       if (item.key === this.state.selectedKey) card.classList.add('active');
       card.dataset.key = item.key;
 
+      const previewWrap = document.createElement('div');
+      previewWrap.className = 'meme-card-preview-wrap';
+
       const img = document.createElement('img');
       img.className = 'meme-card-preview';
       img.src = API.getPreviewUrl(item.key);
       img.alt = item.key;
+      img.width = 150;
+      img.height = 150;
       img.loading = 'lazy';
       img.decoding = 'async';
       img.onerror = function () {
-        this.style.display = 'none';
+        this.remove();
+        previewWrap.classList.add('is-broken');
+        previewWrap.textContent = '暂无预览';
       };
+      previewWrap.appendChild(img);
+
+      const reqText = this.formatRequirement(item);
+      if (reqText) {
+        const badge = document.createElement('span');
+        badge.className = 'meme-card-badge';
+        badge.textContent = reqText;
+        previewWrap.appendChild(badge);
+      }
 
       const info = document.createElement('div');
       info.className = 'meme-card-info';
@@ -149,7 +226,7 @@ const Browser = {
       info.appendChild(name);
       info.appendChild(keywords);
 
-      card.appendChild(img);
+      card.appendChild(previewWrap);
       card.appendChild(info);
       card.addEventListener('click', () => this.selectMeme(item.key));
       card.addEventListener('keydown', (event) => {
@@ -158,18 +235,23 @@ const Browser = {
           this.selectMeme(item.key);
         }
       });
-      grid.appendChild(card);
+      fragment.appendChild(card);
     }
+    grid.replaceChildren(fragment);
   },
 
   renderPagination(total, page, pageSize) {
     const totalPages = Math.ceil(total / pageSize);
     const el = this.elements.pagination;
-    el.innerHTML = '';
-    if (totalPages <= 1) return;
+    if (totalPages <= 1) {
+      el.innerHTML = '';
+      return;
+    }
 
+    const fragment = document.createDocumentFragment();
     const addBtn = (text, p, disabled = false, active = false) => {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = 'page-btn' + (active ? ' active' : '');
       btn.textContent = text;
       btn.disabled = disabled;
@@ -177,9 +259,10 @@ const Browser = {
         btn.addEventListener('click', () => {
           this.state.page = p;
           this.loadMemes();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       }
-      el.appendChild(btn);
+      fragment.appendChild(btn);
     };
 
     addBtn('‹', page - 1, page <= 1);
@@ -193,11 +276,9 @@ const Browser = {
       addBtn('1', 1);
       if (range[0] > 2) {
         const dots = document.createElement('span');
-        dots.className = 'page-btn';
+        dots.className = 'page-btn page-dots';
         dots.textContent = '...';
-        dots.style.border = 'none';
-        dots.style.cursor = 'default';
-        el.appendChild(dots);
+        fragment.appendChild(dots);
       }
     }
     for (const p of range) {
@@ -206,16 +287,15 @@ const Browser = {
     if (range[range.length - 1] < totalPages) {
       if (range[range.length - 1] < totalPages - 1) {
         const dots = document.createElement('span');
-        dots.className = 'page-btn';
+        dots.className = 'page-btn page-dots';
         dots.textContent = '...';
-        dots.style.border = 'none';
-        dots.style.cursor = 'default';
-        el.appendChild(dots);
+        fragment.appendChild(dots);
       }
       addBtn(String(totalPages), totalPages);
     }
 
     addBtn('›', page + 1, page >= totalPages);
+    el.replaceChildren(fragment);
   },
 
   selectMeme(key) {
